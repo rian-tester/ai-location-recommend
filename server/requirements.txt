@@ -1,0 +1,36 @@
+# FastAPI framework and server
+fastapi
+uvicorn
+
+# Environment variables
+python-dotenv
+
+# HTTP requests for external APIs
+requests
+httpx
+
+# Google Maps API client
+googlemaps
+
+# Local LLM integration (Ollama client)
+ollama
+
+# CORS middleware for frontend communication
+python-multipart
+
+# Data validation and serialization
+pydantic
+pydantic-settings
+
+# JSON handling
+orjson
+
+# Logging
+structlog
+
+# Development and testing
+pytest==7.4.3
+pytest-asyncio==0.21.1
+
+# Country code conversion
+pycountry==23.12.11
