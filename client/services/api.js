@@ -49,9 +49,6 @@ export async function searchLocation(prompt) {
     throw new ApiError('Please provide a valid search prompt', 400)
   }
 
-  console.log('🔍 Making API call to:', `${API_BASE_URL}/recommend`)
-  console.log('📝 Request payload:', { prompt: prompt.trim(), include_maps_data: true })
-
   const result = await fetchApi('/recommend', {
     method: 'POST',
     body: JSON.stringify({ 
@@ -60,7 +57,6 @@ export async function searchLocation(prompt) {
     }),
   })
 
-  console.log('📦 Server response:', result)
   return result
 }
 

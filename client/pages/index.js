@@ -64,7 +64,6 @@ export default function Home() {
 
     try {
       const response = await searchLocation(prompt)
-      console.log('🎯 API Response:', response)
       
       // Handle the server response structure
       if (response.success && response.recommendations && response.recommendations.length > 0) {
@@ -101,7 +100,6 @@ export default function Home() {
           accessibility: deriveAccessibility(recommendation.transit),
           price_range: derivePriceRange(recommendation.cost)
         }
-        console.log('🔄 Transformed data:', transformedData)
         setResult(transformedData)
       } else {
         setError('No recommendations found for your request')

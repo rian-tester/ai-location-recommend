@@ -3,9 +3,6 @@ import { useState, useEffect, useCallback } from 'react'
 export default function LocationDashboard({ data, prompt }) {
   const [mapLoaded, setMapLoaded] = useState(false)
 
-  console.log('🎨 LocationDashboard received data:', data)
-  console.log('🎨 LocationDashboard received prompt:', prompt)
-
   const loadGoogleMaps = useCallback(() => {
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
     if (!apiKey || apiKey === 'your_google_maps_api_key_here') {
@@ -15,18 +12,15 @@ export default function LocationDashboard({ data, prompt }) {
 
     // Check if Google Maps is already loaded
     if (window.google && window.google.maps) {
-      console.log('📍 Google Maps already loaded')
       setMapLoaded(true)
       return
     }
 
     // Check if script already exists
     if (document.querySelector('script[src*="maps.googleapis.com"]')) {
-      console.log('📍 Google Maps script already exists, waiting for load...')
       // Wait for it to load
       const checkGoogleMaps = setInterval(() => {
         if (window.google && window.google.maps) {
-          console.log('📍 Google Maps loaded successfully')
           setMapLoaded(true)
           clearInterval(checkGoogleMaps)
         }
@@ -34,18 +28,12 @@ export default function LocationDashboard({ data, prompt }) {
       return
     }
 
-    console.log('📍 Loading Google Maps script...')
     const script = document.createElement('script')
     script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places`
     script.async = true
     script.defer = true
-    script.onload = () => {
-      console.log('📍 Google Maps script loaded successfully')
-      setMapLoaded(true)
-    }
-    script.onerror = () => {
-      console.error('❌ Failed to load Google Maps script')
-    }
+    script.onload = () => setMapLoaded(true)
+    script.onerror = () => console.error('❌ Failed to load Google Maps script')
     document.head.appendChild(script)
   }, [])
 
@@ -59,12 +47,7 @@ export default function LocationDashboard({ data, prompt }) {
   }, [loadGoogleMaps])
 
   const initializeMap = useCallback((element, coords) => {
-    if (!window.google || !window.google.maps || !element) {
-      console.warn('⚠️ Google Maps not ready or element not available')
-      return
-    }
-    
-    console.log('🗺️ Initializing map with coordinates:', coords)
+    if (!window.google || !window.google.maps || !element) return
     
     try {
       const mapOptions = {
@@ -114,15 +97,12 @@ export default function LocationDashboard({ data, prompt }) {
         animation: window.google.maps.Animation.DROP
       })
 
-      console.log('✅ Map initialized successfully')
     } catch (error) {
       console.error('❌ Error initializing map:', error)
     }
   }, [data?.place_name])
 
   const renderMap = (coords) => {
-    console.log('🎯 renderMap called with:', { coords, mapLoaded, hasGoogle: !!window.google })
-    
     if (!mapLoaded || !window.google) {
       return (
         <div className="map-preview">
@@ -142,17 +122,13 @@ export default function LocationDashboard({ data, prompt }) {
       <div 
         className="map-preview" 
         style={{ 
-          display: 'block', /* Ensure proper display */
-          background: 'transparent' /* Remove fallback background when map loads */
+          display: 'block',
+          background: 'transparent'
         }}
         ref={(element) => {
           if (element && !element.dataset.mapInitialized) {
-            console.log('🗺️ Setting up map initialization...')
             element.dataset.mapInitialized = 'true'
-            // Small delay to ensure element is fully rendered
-            setTimeout(() => {
-              initializeMap(element, coords)
-            }, 100)
+            setTimeout(() => initializeMap(element, coords), 100)
           }
         }}
       />
@@ -163,17 +139,7 @@ export default function LocationDashboard({ data, prompt }) {
     return `https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`
   }
 
-  const formatCurrency = (amount) => {
-    if (typeof amount === 'number') {
-      return `$${amount}`
-    }
-    return amount || 'N/A'
-  }
-
-  if (!data) {
-    console.log('⚠️ LocationDashboard: No data provided')
-    return null
-  }
+  if (!data) return null
 
   const {
     place_name = 'Unknown Location',
@@ -195,9 +161,6 @@ export default function LocationDashboard({ data, prompt }) {
     accessibility = 'Info not available',
     price_range = 'Unknown'
   } = data
-
-  console.log('📍 Extracted coordinates:', coordinates)
-  console.log('🏢 Place details:', { place_name, city, description })
 
   return (
     <div className="revolutionary-dashboard">
