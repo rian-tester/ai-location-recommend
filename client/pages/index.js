@@ -98,7 +98,10 @@ export default function Home() {
           category: deriveCategory(recommendation.place, recommendation.highlights),
           mood: deriveMood(recommendation.vibe),
           accessibility: deriveAccessibility(recommendation.transit),
-          price_range: derivePriceRange(recommendation.cost)
+          price_range: derivePriceRange(recommendation.cost),
+          
+          // Photo URLs from the API
+          photo_urls: recommendation.photo_urls || []
         }
         setResult(transformedData)
       } else {

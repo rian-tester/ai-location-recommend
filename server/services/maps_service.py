@@ -40,10 +40,15 @@ class GoogleMapsService:
             return False
         
         try:
-            # Simple test request
-            self.client.geocode("New York, NY", timeout=5)
-            return True
-        except Exception:
+            # Simple test request using Places API instead of Geocoding
+            result = self.client.places_nearby(
+                location=(40.7128, -74.0060),  # NYC coordinates
+                radius=1000,
+                type='point_of_interest'
+            )
+            return bool(result.get("results"))
+        except Exception as e:
+            print(f"Health check failed: {e}")
             return False
     
     def get_place_details(self, lat: float, lng: float) -> Optional[Dict[str, Any]]:
@@ -73,6 +78,44 @@ class GoogleMapsService:
         if not self.client:
             raise Exception("Google Maps API not configured")
         
+        # First try the new Places API
+        new_api_results = self._search_with_new_api(destination_object, primary_location, max_results)
+        
+        # If no results or no photos found, try the old API as fallback
+        has_photos = any(len(result.get("photo_urls", [])) > 0 for result in new_api_results)
+        
+        if not new_api_results or not has_photos:
+            print(f"🔄 Falling back to legacy Places API for better photo coverage")
+            legacy_results = self._search_with_legacy_api(destination_object, primary_location, max_results)
+            
+            # Combine results, preferring those with photos
+            all_results = new_api_results + legacy_results
+            
+            # Remove duplicates and sort by photo availability
+            seen_names = set()
+            unique_results = []
+            
+            for result in all_results:
+                name = result.get("name", "").lower()
+                if name and name not in seen_names:
+                    seen_names.add(name)
+                    unique_results.append(result)
+            
+            # Sort by photo availability and rating
+            unique_results.sort(key=lambda x: (
+                len(x.get("photo_urls", [])) > 0,
+                x.get("rating") or 0
+            ), reverse=True)
+            
+            return unique_results[:max_results]
+        
+        return new_api_results
+    
+    def _search_with_new_api(self, destination_object: str, primary_location: str, max_results: int) -> List[Dict[str, Any]]:
+        """Search Google Maps using simple keywords - much more reliable"""
+        if not self.client:
+            raise Exception("Google Maps API not configured")
+        
         try:
             # Build simple, effective search query
             search_query = f"{destination_object} in {primary_location}"
@@ -86,7 +129,7 @@ class GoogleMapsService:
             headers = {
                 "Content-Type": "application/json",
                 "X-Goog-Api-Key": self.api_key,
-                "X-Goog-FieldMask": "places.displayName,places.formattedAddress,places.location,places.rating,places.priceLevel,places.types,places.id"
+                "X-Goog-FieldMask": "places.displayName,places.formattedAddress,places.location,places.rating,places.priceLevel,places.types,places.id,places.photos"
             }
             
             data = {
@@ -106,6 +149,8 @@ class GoogleMapsService:
                 location_data = place.get("location", {})
                 
                 if location_data.get("latitude") and location_data.get("longitude"):
+                    photos = place.get("photos", [])
+                    
                     place_info = {
                         "name": place.get("displayName", {}).get("text", ""),
                         "place_id": place.get("id", ""),
@@ -117,17 +162,65 @@ class GoogleMapsService:
                         "rating": place.get("rating"),
                         "types": place.get("types", []),
                         "price_level": place.get("priceLevel"),
+                        "photos": photos,
+                        "photo_urls": self.get_photo_urls(photos),
                         "search_query": search_query,
                         "destination_object": destination_object,
                         "primary_location": primary_location
                     }
                     results.append(place_info)
             
-            print(f"✅ Found {len(results)} places for '{search_query}'")
+            print(f"✅ Found {len(results)} places for '{search_query}' (New API)")
             return results
                         
         except Exception as e:
-            print(f"❌ Error searching for '{search_query}': {e}")
+            print(f"❌ Error searching for '{search_query}' with New API: {e}")
+            return []
+    
+    def _search_with_legacy_api(self, destination_object: str, primary_location: str, max_results: int) -> List[Dict[str, Any]]:
+        """Search using the legacy Places API which has better photo support"""
+        try:
+            search_query = f"{destination_object} in {primary_location}"
+            print(f"🔍 Searching with Legacy API: '{search_query}'")
+            
+            # Use text search from legacy API
+            places_result = self.client.places(
+                query=search_query,
+                language='en'
+            )
+            
+            results = []
+            for place in places_result.get("results", [])[:max_results]:
+                geometry = place.get("geometry", {})
+                location_data = geometry.get("location", {})
+                
+                if location_data.get("lat") and location_data.get("lng"):
+                    photos = place.get("photos", [])
+                    
+                    place_info = {
+                        "name": place.get("name", ""),
+                        "place_id": place.get("place_id", ""),
+                        "address": place.get("formatted_address", ""),
+                        "coords": {
+                            "lat": location_data.get("lat"),
+                            "lng": location_data.get("lng")
+                        },
+                        "rating": place.get("rating"),
+                        "types": place.get("types", []),
+                        "price_level": place.get("price_level"),
+                        "photos": photos,
+                        "photo_urls": self.get_photo_urls(photos),
+                        "search_query": search_query,
+                        "destination_object": destination_object,
+                        "primary_location": primary_location
+                    }
+                    results.append(place_info)
+            
+            print(f"✅ Found {len(results)} places for '{search_query}' (Legacy API)")
+            return results
+            
+        except Exception as e:
+            print(f"❌ Error searching for '{search_query}' with Legacy API: {e}")
             return []
         """Search for specific places in a specific location using Places API (New)"""
         if not self.client:
@@ -223,6 +316,9 @@ class GoogleMapsService:
                     location_data = geometry.get("location", {})
                     
                     if location_data.get("lat") and location_data.get("lng"):
+                        photos = place.get("photos", [])
+                        print(f"📍 Found place: {place.get('name')} - Photos: {len(photos)}")
+                        
                         place_info = {
                             "name": place.get("name", ""),
                             "place_id": place.get("place_id", ""),
@@ -234,7 +330,8 @@ class GoogleMapsService:
                             "rating": place.get("rating"),
                             "types": place.get("types", []),
                             "price_level": place.get("price_level"),
-                            "photos": place.get("photos", []),
+                            "photos": photos,
+                            "photo_urls": self.get_photo_urls(photos),
                             "vicinity": place.get("vicinity", ""),
                             "search_term": search_term
                         }
@@ -252,10 +349,24 @@ class GoogleMapsService:
             place_id = place.get("place_id")
             if place_id and place_id not in seen_place_ids:
                 seen_place_ids.add(place_id)
+                
+                # Try to get detailed place info for better photo data
+                detailed_info = self.get_detailed_place_info(place_id)
+                if detailed_info and detailed_info.get("photo_urls"):
+                    print(f"🎯 Enhanced {place.get('name')} with {len(detailed_info.get('photo_urls', []))} photos from detailed search")
+                    # Merge detailed info with existing place info
+                    place.update({
+                        "photos": detailed_info.get("photos", place.get("photos", [])),
+                        "photo_urls": detailed_info.get("photo_urls", place.get("photo_urls", []))
+                    })
+                
                 unique_results.append(place)
         
-        # Sort by rating (highest first), handle None ratings
-        unique_results.sort(key=lambda x: x.get("rating") or 0, reverse=True)
+        # Sort by rating (highest first), handle None ratings, prefer places with photos
+        unique_results.sort(key=lambda x: (
+            len(x.get("photo_urls", [])) > 0,  # Places with photos first
+            x.get("rating") or 0
+        ), reverse=True)
         
         return unique_results
 
@@ -290,6 +401,7 @@ class GoogleMapsService:
                 "types": result.get("types", []),
                 "price_level": result.get("price_level"),
                 "photos": result.get("photos", []),
+                "photo_urls": self.get_photo_urls(result.get("photos", [])),
                 "reviews": result.get("reviews", []),
                 "website": result.get("website"),
                 "phone": result.get("formatted_phone_number"),
@@ -348,6 +460,86 @@ class GoogleMapsService:
             return f"https://www.google.com/maps/search/{place_name}/@{lat},{lng},15z"
         else:
             return f"https://www.google.com/maps/search/?api=1&query={lat},{lng}"
+    
+    def test_photo_api(self) -> Dict[str, Any]:
+        """Test if Google Places Photo API is working"""
+        if not self.client:
+            return {"error": "No Google Maps client"}
+        
+        try:
+            # Search for a famous place that definitely has photos
+            places_result = self.client.places_nearby(
+                location=(48.8584, 2.2945),  # Eiffel Tower coordinates
+                radius=100,
+                type='tourist_attraction',
+                language='en'
+            )
+            
+            results = places_result.get("results", [])
+            if not results:
+                return {"error": "No places found in test search"}
+            
+            place = results[0]
+            photos = place.get("photos", [])
+            
+            test_result = {
+                "place_name": place.get("name"),
+                "photos_available": len(photos),
+                "api_key_configured": bool(self.api_key)
+            }
+            
+            if photos:
+                # Try to generate a photo URL
+                photo_ref = photos[0].get("photo_reference")
+                if photo_ref:
+                    test_url = f"https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photo_reference={photo_ref}&key={self.api_key}"
+                    test_result["sample_photo_url"] = test_url
+                    test_result["photo_reference"] = photo_ref[:20] + "..."
+            
+            return test_result
+            
+        except Exception as e:
+            return {"error": f"Test failed: {str(e)}"}
+
+    def get_photo_urls(self, photos: List[Dict[str, Any]], max_width: int = 800, use_proxy: bool = True) -> List[str]:
+        """Convert Google Places photo references to usable URLs"""
+        if not self.client or not photos:
+            return []
+        
+        photo_urls = []
+        for i, photo in enumerate(photos[:10]):  # Limit to 10 photos max
+            try:
+                # Handle both old and new API photo formats
+                photo_reference = None
+                
+                if "photo_reference" in photo:
+                    # Old API format
+                    photo_reference = photo.get("photo_reference")
+                elif "name" in photo:
+                    # New API format - extract reference from name
+                    photo_name = photo.get("name", "")
+                    if photo_name.startswith("places/") and "/photos/" in photo_name:
+                        photo_reference = photo_name.split("/photos/")[-1]
+                    else:
+                        photo_reference = photo_name.split("/")[-1] if "/" in photo_name else photo_name
+                
+                if photo_reference:
+                    if use_proxy:
+                        # Use dynamic API base URL for proxy
+                        from config import get_settings
+                        settings = get_settings()
+                        api_base = f"http://{settings.API_HOST}:{settings.API_PORT}"
+                        photo_url = f"{api_base}/proxy/photo/{photo_reference}?maxwidth={max_width}"
+                    else:
+                        # Direct Google URL
+                        photo_url = f"https://maps.googleapis.com/maps/api/place/photo?maxwidth={max_width}&photo_reference={photo_reference}&key={self.api_key}"
+                    
+                    photo_urls.append(photo_url)
+            except Exception as e:
+                print(f"Error generating photo URL: {e}")
+                continue
+        
+        return photo_urls
     
     def validate_coordinates(self, lat: float, lng: float) -> bool:
         """Validate if coordinates are within valid ranges"""

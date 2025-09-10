@@ -31,6 +31,7 @@ class LocationRecommendation(BaseModel):
     best_time: Optional[str] = Field(default=None, description="Best time to visit")
     group_size: Optional[str] = Field(default=None, description="Recommended group size")
     transit: Optional[str] = Field(default=None, description="Transportation recommendations")
+    photo_urls: Optional[List[str]] = Field(default=[], description="URLs of photos from Google Places")
 
 
 class LocationResponse(BaseModel):
@@ -84,7 +85,11 @@ EXAMPLE_LOCATION_RESPONSE = {
             "description": "A peaceful lakeside retreat perfect for couples seeking nature and tranquility",
             "best_time": "Mar - Sep",
             "group_size": "Couple",
-            "transit": "Car recommended"
+            "transit": "Car recommended",
+            "photo_urls": [
+                "https://maps.googleapis.com/maps/api/place/photo?maxwidth=800&photo_reference=example123&key=API_KEY",
+                "https://maps.googleapis.com/maps/api/place/photo?maxwidth=800&photo_reference=example456&key=API_KEY"
+            ]
         }
     ],
     "prompt": "romantic weekend near mountains",

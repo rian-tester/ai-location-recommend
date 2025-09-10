@@ -1,5 +1,133 @@
 import { useState, useEffect, useCallback } from 'react'
 
+// Photo Carousel Component
+function PhotoCarousel({ photos = [], placeName = 'Location' }) {
+  const [currentIndex, setCurrentIndex] = useState(0)
+  const [isAutoPlaying, setIsAutoPlaying] = useState(true)
+  const [isHovered, setIsHovered] = useState(false)
+
+  // Auto-rotate functionality
+  useEffect(() => {
+    if (!isAutoPlaying || isHovered || photos.length <= 1) return
+
+    const interval = setInterval(() => {
+      setCurrentIndex((prevIndex) => 
+        prevIndex === photos.length - 1 ? 0 : prevIndex + 1
+      )
+    }, 4000) // Rotate every 4 seconds
+
+    return () => clearInterval(interval)
+  }, [isAutoPlaying, isHovered, photos.length])
+
+  // Manual navigation
+  const goToSlide = (index) => {
+    setCurrentIndex(index)
+    setIsAutoPlaying(false) // Turn off auto-play when user interacts
+  }
+
+  const goToNext = () => {
+    setCurrentIndex((prevIndex) => 
+      prevIndex === photos.length - 1 ? 0 : prevIndex + 1
+    )
+    setIsAutoPlaying(false)
+  }
+
+  const goToPrev = () => {
+    setCurrentIndex((prevIndex) => 
+      prevIndex === 0 ? photos.length - 1 : prevIndex - 1
+    )
+    setIsAutoPlaying(false)
+  }
+
+  // Resume auto-play after user stops interacting
+  const handleMouseLeave = () => {
+    setIsHovered(false)
+    setTimeout(() => {
+      if (!isHovered) setIsAutoPlaying(true)
+    }, 3000) // Resume auto-play after 3 seconds of no interaction
+  }
+
+  if (!photos || photos.length === 0) {
+    return (
+      <div className="photo-carousel empty-carousel">
+        <div className="empty-carousel-content">
+          <div className="empty-icon">📷</div>
+          <div className="empty-text">No photos available for this location</div>
+          <div className="empty-subtext">Photos will appear here when available from Google Places</div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div 
+      className="photo-carousel"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={handleMouseLeave}
+    >
+      <div className="carousel-header">
+        <h3>📸 Location Photos</h3>
+        <div className="carousel-controls">
+          <span className="photo-counter">{currentIndex + 1} / {photos.length}</span>
+          <button 
+            className={`auto-play-btn ${isAutoPlaying ? 'active' : ''}`}
+            onClick={() => setIsAutoPlaying(!isAutoPlaying)}
+            title={isAutoPlaying ? 'Pause auto-play' : 'Resume auto-play'}
+          >
+            {isAutoPlaying ? '⏸️' : '▶️'}
+          </button>
+        </div>
+      </div>
+
+      <div className="carousel-container">
+        <div className="carousel-track" style={{ transform: `translateX(-${currentIndex * 100}%)` }}>
+          {photos.map((photo, index) => (
+            <div key={index} className="carousel-slide">
+              <img 
+                src={photo} 
+                alt={`${placeName} - Photo ${index + 1}`}
+                loading={index === 0 ? 'eager' : 'lazy'}
+                onError={(e) => {
+                  e.target.style.display = 'none'
+                  e.target.nextElementSibling.style.display = 'flex'
+                }}
+              />
+              <div className="photo-error" style={{ display: 'none' }}>
+                <span>❌ Failed to load image</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Navigation arrows */}
+        {photos.length > 1 && (
+          <>
+            <button className="carousel-nav prev" onClick={goToPrev}>
+              ‹
+            </button>
+            <button className="carousel-nav next" onClick={goToNext}>
+              ›
+            </button>
+          </>
+        )}
+
+        {/* Dots indicator */}
+        {photos.length > 1 && (
+          <div className="carousel-dots">
+            {photos.map((_, index) => (
+              <button
+                key={index}
+                className={`carousel-dot ${index === currentIndex ? 'active' : ''}`}
+                onClick={() => goToSlide(index)}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export default function LocationDashboard({ data, prompt }) {
   const [mapLoaded, setMapLoaded] = useState(false)
 
@@ -159,7 +287,8 @@ export default function LocationDashboard({ data, prompt }) {
     category = '📍 Local Experience',
     mood = '✨ Unique Experience',
     accessibility = 'Info not available',
-    price_range = 'Unknown'
+    price_range = 'Unknown',
+    photo_urls = []
   } = data
 
   return (
@@ -353,6 +482,11 @@ export default function LocationDashboard({ data, prompt }) {
               📤 Share This
             </button>
           </div>
+        </div>
+
+        {/* Photo Carousel */}
+        <div className="photo-carousel-container">
+          <PhotoCarousel photos={photo_urls} placeName={place_name} />
         </div>
       </div>
     </div>

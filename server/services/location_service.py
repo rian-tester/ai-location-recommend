@@ -114,7 +114,8 @@ class LocationRecommendationService:
                 description=data.get("description"),
                 best_time=data.get("best_time"),
                 group_size=data.get("group_size"),
-                transit=data.get("transit")
+                transit=data.get("transit"),
+                photo_urls=data.get("photo_urls", [])
             )
         except Exception as e:
             print(f"Error converting to model: {e}")
@@ -134,7 +135,8 @@ class LocationRecommendationService:
             description=f"A local recommendation based on your request: {prompt}",
             best_time="Year-round",
             group_size="Flexible",
-            transit="Local transport"
+            transit="Local transport",
+            photo_urls=[]
         )
     
     def _extract_city_from_address(self, address: str) -> str:

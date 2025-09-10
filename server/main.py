@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from config import get_settings, Settings, validate_google_maps_key
 from models import (
@@ -135,6 +135,81 @@ async def ollama_status():
             models=[],
             current_model=""
         )
+
+
+@app.get("/debug/google-apis")
+async def debug_google_apis():
+    """Debug endpoint to check Google APIs configuration and permissions"""
+    if not maps_service:
+        return {"error": "Maps service not initialized"}
+    
+    try:
+        # Basic API checks
+        result = {
+            "api_key_configured": bool(maps_service.api_key),
+            "client_initialized": bool(maps_service.client),
+            "health_check": maps_service.check_health()
+        }
+        
+        # Test photo API specifically
+        if maps_service.client:
+            result["photo_api_test"] = maps_service.test_photo_api()
+        
+        return result
+        
+    except Exception as e:
+        return {"error": f"Debug failed: {str(e)}"}
+
+
+@app.get("/debug/test-photo/{photo_reference}")
+async def test_single_photo(photo_reference: str):
+    """Test a single photo reference to see if it works"""
+    if not maps_service or not maps_service.api_key:
+        return {"error": "Maps service or API key not configured"}
+    
+    direct_url = f"https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photo_reference={photo_reference}&key={maps_service.api_key}"
+    proxy_url = f"http://localhost:8000/proxy/photo/{photo_reference}?maxwidth=400"
+    
+    return {
+        "photo_reference": photo_reference,
+        "direct_google_url": direct_url,
+        "proxy_url": proxy_url,
+        "test_instructions": "Try both URLs to see which one works"
+    }
+
+
+@app.get("/proxy/photo/{photo_reference}")
+async def proxy_photo(photo_reference: str, maxwidth: int = 800):
+    """Proxy Google Photos to avoid CORS issues"""
+    import httpx
+    
+    if not maps_service or not maps_service.api_key:
+        raise HTTPException(status_code=503, detail="Maps service not configured")
+    
+    try:
+        photo_url = f"https://maps.googleapis.com/maps/api/place/photo?maxwidth={maxwidth}&photo_reference={photo_reference}&key={maps_service.api_key}"
+        
+        async with httpx.AsyncClient(follow_redirects=True) as client:
+            response = await client.get(photo_url, timeout=10.0)
+            
+            if response.status_code == 200:
+                content_type = response.headers.get('content-type', 'image/jpeg')
+                
+                return Response(
+                    content=response.content,
+                    media_type=content_type,
+                    headers={
+                        "Cache-Control": "public, max-age=3600",
+                        "Access-Control-Allow-Origin": "*",
+                        "Access-Control-Allow-Methods": "GET",
+                        "Access-Control-Allow-Headers": "*"
+                    }
+                )
+            else:
+                raise HTTPException(status_code=response.status_code, detail="Photo not found")
+                
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error fetching photo: {str(e)}")
 
 
 @app.post("/recommend", response_model=LocationResponse)

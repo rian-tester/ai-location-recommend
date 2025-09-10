@@ -6,6 +6,22 @@ A FastAPI-based location recommendation system that combines the power of local 
 
 This application follows a **simple yet robust architecture** that prioritizes **geographical accuracy** over complex prompt engineering. Unlike traditional LLM-only approaches that can hallucinate non-existent locations, our system uses AI for **keyword extraction** and lets **Google Maps provide the authoritative location data**.
 
+## ✨ Key Features
+
+### Core Features
+- **🔍 Intelligent Location Search**: LLM-powered keyword extraction from natural language prompts
+- **🗺️ Real Google Maps Integration**: Authoritative location data with no hallucination
+- **🎯 Personalized Recommendations**: AI-enhanced descriptions tailored to user intent
+- **📊 Confidence Scoring**: AI provides confidence scores for recommendation quality
+
+### 🆕 Photo Carousel Feature (Bonus)
+- **📸 Auto-Rotating Gallery**: Displays real Google Places photos with 4-second intervals
+- **🖱️ Manual Navigation**: Click controls to browse photos manually (disables auto-rotation)
+- **🔄 Smart Resume**: Auto-rotation resumes after 3 seconds of user inactivity
+- **🚫 Graceful Fallback**: Empty state when no photos are available
+- **📱 Mobile Responsive**: Optimized for all screen sizes
+- **🔧 CORS-Free**: Server-side photo proxy eliminates browser restrictions
+
 ## 🏗️ Architecture Overview
 
 ### Core Components
@@ -32,8 +48,9 @@ This application follows a **simple yet robust architecture** that prioritizes *
 - **FastAPI** - Modern web framework with automatic API documentation
 - **Ollama** - Local LLM server (`qwen2.5:latest` recommended for geographical accuracy)
 - **Google Maps Places API (New)** - Authoritative location data
+- **Google Places Photo API** - Real location photos for enhanced visual experience
 - **Pydantic Settings** - Robust environment variable management
-- **HTTPX** - Async HTTP client for API calls
+- **HTTPX** - Async HTTP client for API calls and photo proxying
 
 ## Running the Server
 
@@ -60,9 +77,12 @@ ollama serve
 
 1. Go to [Google Cloud Console](https://console.cloud.google.com/)
 2. Create a new project or select existing one
-3. Enable **Places API (New)**
+3. Enable the following APIs:
+   - **Places API (New)** - For location search and data
+   - **Places API** (legacy) - For enhanced photo access
+   - **Maps JavaScript API** - For interactive maps (frontend)
 4. Create credentials (API Key)
-5. Restrict the key to Places API for security
+5. Restrict the key to these APIs for security
 
 ## 🚀 Installation & Setup
 
@@ -169,7 +189,34 @@ POST /recommend
 # - Why this place fits the request
 ```
 
-## 🔧 Configuration Options
+## � Photo Feature Implementation
+
+### Photo Pipeline
+1. **Search**: Both New and Legacy Places APIs used for optimal photo coverage
+2. **Reference Extraction**: Handles both old and new API photo reference formats  
+3. **Proxy Service**: Server-side photo proxy eliminates CORS restrictions
+4. **Redirect Handling**: Automatic following of Google's 302 redirects to actual image URLs
+
+### Photo API Endpoints
+
+#### Get Location Photos
+```http
+GET /proxy/photo/{photo_reference}?maxwidth=800
+```
+- **Purpose**: Proxies Google Places photos to avoid CORS issues
+- **Parameters**: 
+  - `photo_reference`: Google Places photo reference ID
+  - `maxwidth`: Maximum image width (default: 800px)
+- **Returns**: Image data with proper CORS headers
+
+#### Debug Photo Access
+```http
+GET /debug/google-apis
+```
+- **Purpose**: Test Google APIs configuration and photo availability
+- **Returns**: API status, sample photo URLs, and configuration details
+
+## �🔧 Configuration Options
 
 ### Environment Variables
 

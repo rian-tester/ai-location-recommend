@@ -12,6 +12,15 @@ A revolutionary Next.js frontend that transforms how people discover places by c
 - **Confidence Scoring**: See how confident the AI is in each recommendation (85-95% typical)
 - **Processing Transparency**: Watch the AI work in real-time with processing time display
 
+### 📸 **Photo Carousel Feature (Bonus)**
+- **Auto-Rotating Gallery**: Beautiful carousel displaying real Google Places photos
+- **Smart Auto-Play**: 4-second intervals with smooth transitions
+- **Manual Navigation**: Click arrows or dots to browse manually (pauses auto-rotation)
+- **Intelligent Resume**: Auto-rotation resumes 3 seconds after user stops interacting
+- **Responsive Design**: Optimized viewing on mobile, tablet, and desktop
+- **Graceful Fallback**: Professional empty state when no photos available
+- **Error Handling**: Smooth fallback for failed image loads
+
 ### 🎨 **Beyond Google Maps Experience**
 - **Revolutionary Dashboard**: Multi-panel layout that tells a complete story about each location
 - **AI Journey Reconstruction**: See exactly how the AI arrived at your recommendation
@@ -108,12 +117,23 @@ npm run dev
 # Open http://localhost:3000
 ```
 
+### 🎨 **Photo Carousel Usage**
+The photo carousel automatically displays for locations with available photos:
+- **Auto-rotation**: Photos rotate every 4 seconds with smooth transitions
+- **Manual Navigation**: Use arrow buttons or indicator dots to browse manually
+- **Smart Controls**: Auto-rotation pauses when you interact, resumes after 3 seconds
+- **Play/Pause Button**: Toggle auto-rotation on/off as needed
+- **Mobile Optimized**: Touch-friendly interface with responsive design
+- **Graceful Fallback**: Professional empty state when photos aren't available
+
 ## 🔧 **Environment Configuration**
 
 ```env
 NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
 NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=your_google_maps_api_key_here
 ```
+
+**Note**: Photo carousel automatically uses the backend's photo proxy service to handle Google Places photos and resolve CORS restrictions. No additional configuration required.
 
 ## 📱 **Demo Queries to Try**
 
